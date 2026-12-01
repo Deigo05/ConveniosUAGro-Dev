@@ -1,6 +1,7 @@
 package store
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -173,5 +174,49 @@ func TestSuspendTranscriptionKeepsPages(t *testing.T) {
 	done, err := st.ResumeTranscription(id, 3)
 	if err != nil || len(done) != 1 || done[0] != 1 {
 		t.Fatalf("retomar = %v, %v", done, err)
+	}
+}
+
+// Corregir una página transcrita reconstruye el texto y vuelve a comprobar las
+// fechas con el texto nuevo.
+func TestTranscriptionPageEditRebuildsText(t *testing.T) {
+	st, _ := testStore(t)
+	id := insertSample(t, st, "texto nativo")
+	if err := st.BeginTranscription(id, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SaveTranscriptionPage(id, 1, "lo firman a los veinticinco días del mes de noviembre de dos mil veinticinco"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Update(ConventionInput{ID: id, Dependencia: "X", FechaFirma: "2025-09-25"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RefreshDateChecks(); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := st.Get(id); len(d.RevisionFechas) != 1 {
+		t.Fatalf("debía marcarse la firma: %+v", d.RevisionFechas)
+	}
+	// El usuario corrige la fecha en la transcripción: ahora dice lo mismo que
+	// el campo y la marca desaparece.
+	if _, err := st.SaveTranscriptionPage(id, 1, "lo firman a los veinticinco días del mes de septiembre de dos mil veinticinco"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RefreshDateChecks(); err != nil {
+		t.Fatal(err)
+	}
+	d, err := st.Get(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.RevisionFechas) != 0 {
+		t.Fatalf("tras corregir: %+v", d.RevisionFechas)
+	}
+	if !strings.Contains(d.Texto, "septiembre") || strings.Contains(d.Texto, "noviembre") {
+		t.Fatalf("el texto no se reconstruyó: %q", d.Texto)
+	}
+	pages, err := st.TranscriptionPages(id)
+	if err != nil || len(pages) != 1 || pages[0].Pagina != 1 {
+		t.Fatalf("TranscriptionPages = %+v, %v", pages, err)
 	}
 }

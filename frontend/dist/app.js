@@ -148,6 +148,12 @@ function bindEvents() {
   $('#btn-pending').addEventListener('click', togglePending);
   $('#btn-noconv').addEventListener('click', toggleNoConvenios);
   $('#btn-fechas').addEventListener('click', toggleFechasPorConfirmar);
+  $$('[data-pick]').forEach(btn => btn.addEventListener('click', openDatePicker));
+  $('#f-firma-native').addEventListener('change', onNativeDatePicked);
+  $('#f-vigencia-native').addEventListener('change', onNativeDatePicked);
+  $('#btn-edit-transcription').addEventListener('click', openTranscriptionEditor);
+  $('#transcription-page').addEventListener('change', loadTranscriptionPage);
+  $('#btn-transcription-save').addEventListener('click', saveTranscriptionPage);
   $('#processing-pause').addEventListener('click', () => { state.autoPaused = true; renderProcessingBanner(); });
   $('#processing-resume').addEventListener('click', continueQueue);
   $('#processing-clear').addEventListener('click', clearQueueConfirm);
@@ -1007,7 +1013,7 @@ async function onDateReviewClick(e) {
       $('#f-indefinida').checked = false;
       syncIndefinite(false);
     }
-    input.value = use.dataset.dateValue;
+    input.value = dateToText(use.dataset.dateValue);
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.focus();
     showToast('Fecha cambiada. Guarda la ficha para conservarla.');
@@ -1017,7 +1023,7 @@ async function onDateReviewClick(e) {
   if (confirm) {
     const campo = confirm.dataset.dateConfirm;
     const saved = campo === 'firma' ? c.fecha_firma : c.fecha_vigencia;
-    if ((($(DATE_REVIEW_INPUTS[campo]) || {}).value || '') !== (saved || '')) {
+    if ((textToDate(($(DATE_REVIEW_INPUTS[campo]) || {}).value) || '') !== (saved || '')) {
       showToast('Cambiaste esa fecha: guarda la ficha primero.');
       return;
     }
@@ -1091,8 +1097,9 @@ function fillForm(c) {
   $('#f-cargo-uagro').value = c.cargo_uagro || '';
   $('#f-facultad').value = c.facultad || '';
   $('#f-facultad-ciudad').value = c.facultad_ciudad || '';
-  $('#f-firma').value = c.fecha_firma || '';
-  $('#f-vigencia').value = c.fecha_vigencia || '';
+  applyDateFormatFields();
+  $('#f-firma').value = dateToText(c.fecha_firma);
+  $('#f-vigencia').value = dateToText(c.fecha_vigencia);
   $('#f-vigencia-texto').value = c.vigencia_texto || '';
   $('#f-notas').value = c.notas || '';
   $('#f-indefinida').checked = Boolean(c.vigencia_indefinida);
@@ -1254,10 +1261,101 @@ function markOtherStateCities() {
   });
 }
 
+function openDatePicker(e) {
+  const id = e.currentTarget.dataset.pick;
+  const native = $(`#${id}-native`);
+  if (!native) return;
+  native.value = textToDate($('#' + id).value) || '';
+  if (typeof native.showPicker === 'function') {
+    try { native.showPicker(); return; } catch (_) {}
+  }
+  native.click();
+}
+
+function onNativeDatePicked(e) {
+  const id = e.currentTarget.id.replace(/-native$/, '');
+  const input = $('#' + id);
+  if (!input) return;
+  input.value = e.currentTarget.value ? dateToText(e.currentTarget.value) : '';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+/* ---------- Editor de la transcripción ---------- */
+
+let transcriptionPages = [];
+
+async function openTranscriptionEditor() {
+  const c = state.current;
+  if (!c) return;
+  const btn = $('#btn-edit-transcription');
+  btn.disabled = true;
+  try {
+    const pages = await call('GetTranscriptionPages', c.id) || [];
+    if (!pages.length) {
+      showToast('No hay páginas transcritas para editar.', 'info');
+      return;
+    }
+    transcriptionPages = pages;
+    $('#transcription-page').innerHTML = pages.map(p => `<option value="${p.pagina}">Página ${p.pagina}</option>`).join('');
+    $('#transcription-edit-text').value = pages[0].texto;
+    $('#dialog-transcription').showModal();
+  } catch (err) {
+    showToast(errorText(err), 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function loadTranscriptionPage() {
+  const p = transcriptionPages.find(x => String(x.pagina) === $('#transcription-page').value);
+  $('#transcription-edit-text').value = p ? p.texto : '';
+}
+
+async function saveTranscriptionPage() {
+  const c = state.current;
+  if (!c) return;
+  const page = Number($('#transcription-page').value);
+  const texto = $('#transcription-edit-text').value;
+  if (!texto.trim()) {
+    showToast('El texto de la página no puede quedar vacío.', 'error');
+    return;
+  }
+  const btn = $('#btn-transcription-save');
+  setButtonBusy(btn, true, 'Guardando…');
+  try {
+    state.current = await call('SaveTranscriptionPageText', c.id, page, texto);
+    $('#dialog-transcription').close();
+    renderDetail();
+    await refreshData();
+    await loadList({ preserveSelection: true });
+    showToast('Transcripción guardada. Se volvieron a comprobar las fechas.', 'success');
+  } catch (err) {
+    showToast(errorText(err), 'error');
+  } finally {
+    setButtonBusy(btn, false, 'Guardar página');
+  }
+}
+
 async function saveConvenio(e) {
   e.preventDefault();
   const c = state.current;
   if (!c) return;
+  const fmt = DATE_FORMATS[dateFormatPref()];
+  const firmaTexto = $('#f-firma').value.trim();
+  const firmaISO = textToDate(firmaTexto);
+  if (firmaTexto && !firmaISO) {
+    showToast(`La fecha de firma no es válida. Escríbela como ${fmt.placeholder} (${fmt.ejemplo}).`, 'error');
+    $('#f-firma').focus();
+    return;
+  }
+  const vigTexto = $('#f-vigencia').value.trim();
+  const vigISO = textToDate(vigTexto);
+  if (!vigTexto && $('#f-indefinida').checked) { /* sin fecha */ }
+  else if (!vigISO && !$('#f-indefinida').checked) {
+    showToast(`La fecha de vigencia no es válida. Escríbela como ${fmt.placeholder} (${fmt.ejemplo}).`, 'error');
+    $('#f-vigencia').focus();
+    return;
+  }
   const in_ = {
     id: c.id,
     dependencia: $('#f-dependencia').value.trim(),
@@ -1269,8 +1367,8 @@ async function saveConvenio(e) {
     cargo_uagro: $('#f-cargo-uagro').value.trim(),
     facultad: $('#f-facultad').value.trim(),
     facultad_ciudad: $('#f-facultad-ciudad').value.trim(),
-    fecha_firma: $('#f-firma').value,
-    fecha_vigencia: $('#f-indefinida').checked ? '' : $('#f-vigencia').value,
+    fecha_firma: firmaISO,
+    fecha_vigencia: $('#f-indefinida').checked ? '' : vigISO,
     vigencia_indefinida: $('#f-indefinida').checked,
     vigencia_calculada: false,
     vigencia_texto: $('#f-vigencia-texto').value,
@@ -1443,6 +1541,8 @@ function renderTranscription() {
   detail.hidden = !c.texto;
   $('#transcription-text').textContent = c.texto || '';
   $('#btn-download-transcription').hidden = !c.texto;
+  const puedeEditar = hechas > 0 && !state.transcribing.has(c.id);
+  $('#btn-edit-transcription').hidden = !puedeEditar;
 
   const btn = $('#btn-transcribe');
   const aiReady = Boolean(state.config.ai_enabled && state.config.has_api_key);
@@ -2279,6 +2379,7 @@ function renderSettings() {
   $('#settings-model').value = c.model || 'deepseek-flash';
   $('#settings-vision-model').value = c.vision_model || c.model || 'deepseek-flash';
   $('#settings-analysis-level').value = c.analysis_level || 'low';
+  $('#settings-date-format').value = c.date_format || 'dmy';
   $('#settings-update-check').checked = c.update_check !== false;
   $('#settings-data-dir').textContent = state.app.data_dir || '—';
   $('#settings-exe').textContent = state.app.executable || '—';
@@ -2307,11 +2408,14 @@ async function saveSettings(e) {
       base_url: $('#settings-base-url').value.trim(),
       model: $('#settings-model').value.trim(),
       vision_model: $('#settings-vision-model').value.trim(),
-      analysis_level: $('#settings-analysis-level').value
+      analysis_level: $('#settings-analysis-level').value,
+      date_format: $('#settings-date-format').value
     });
     state.config = view;
     await refreshData();
     renderSettings();
+    if (state.view === 'detalle' && state.current && !state.dirty) renderDetail();
+    await loadList({ preserveSelection: true });
     showToast('Ajustes guardados.', 'success');
   } catch (err) {
     showToast(errorText(err), 'error');
@@ -2492,10 +2596,62 @@ function markPalette(container, color) {
   $$('.palette__swatch', container).forEach(b => b.classList.toggle('is-selected', b.dataset.color.toUpperCase() === String(color).toUpperCase()));
 }
 
+// Formato de fecha elegido por el usuario en Ajustes. Los campos nativos del
+// navegador no dejan fijar el formato, así que las fechas se capturan como
+// texto y se convierten a AAAA-MM-DD al guardar.
+const DATE_FORMATS = {
+  dmy: { placeholder: 'dd/mm/aaaa', ejemplo: '31/12/2026', im: 1, id: 0, iy: 2 },
+  mdy: { placeholder: 'mm/dd/aaaa', ejemplo: '12/31/2026', im: 0, id: 1, iy: 2 },
+  ymd: { placeholder: 'aaaa-mm-dd', ejemplo: '2026-12-31', im: 1, id: 2, iy: 0 }
+};
+
+function dateFormatPref() {
+  const f = (state.config || {}).date_format;
+  return DATE_FORMATS[f] ? f : 'dmy';
+}
+
+// fecha ISO (2026-12-31) → texto en el formato elegido.
+function dateToText(iso) {
+  if (!iso) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso));
+  if (!m) return String(iso);
+  const [, y, mo, d] = m;
+  const f = dateFormatPref();
+  if (f === 'mdy') return `${mo}/${d}/${y}`;
+  if (f === 'ymd') return `${y}-${mo}-${d}`;
+  return `${d}/${mo}/${y}`;
+}
+
+// texto en el formato elegido → fecha ISO; '' si está vacío o no es una fecha
+// real (31 de junio, año de dos cifras, fuera de 1950-2100).
+function textToDate(text) {
+  const t = String(text || '').trim();
+  if (!t) return '';
+  const parts = t.split(/[^0-9]+/).filter(Boolean);
+  if (parts.length !== 3) return '';
+  const f = DATE_FORMATS[dateFormatPref()];
+  if (String(parts[f.iy]).length !== 4) return '';
+  const y = Number(parts[f.iy]);
+  const mo = Number(parts[f.im]);
+  const d = Number(parts[f.id]);
+  if (!y || !mo || !d || y < 1950 || y > 2100) return '';
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return '';
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+// Aplica el formato elegido a los campos de fecha de la ficha.
+function applyDateFormatFields() {
+  const f = DATE_FORMATS[dateFormatPref()];
+  $$('.date-field .date-text').forEach(input => {
+    input.placeholder = f.placeholder;
+    input.title = `Formato ${f.placeholder}; por ejemplo ${f.ejemplo}`;
+  });
+}
+
 function formatDate(iso) {
   if (!iso) return '';
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+  return dateToText(iso);
 }
 
 function formatDateTime(iso) {

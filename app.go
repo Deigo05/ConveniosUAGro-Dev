@@ -207,6 +207,22 @@ func (a *App) DequeueAI(id int64) error {
 	return a.store.Dequeue(id)
 }
 
+// GetTranscriptionPages devuelve el texto guardado de cada página transcrita,
+// para poder corregirlo a mano.
+func (a *App) GetTranscriptionPages(id int64) ([]store.TranscriptionText, error) {
+	return a.store.TranscriptionPages(id)
+}
+
+// SaveTranscriptionPageText guarda la corrección de una página transcrita y
+// reconstruye el texto buscable; después vuelve a comprobar fechas y duplicados.
+func (a *App) SaveTranscriptionPageText(id int64, page int, texto string) (store.ConventionDetail, error) {
+	if _, err := a.store.SaveTranscriptionPage(id, page, texto); err != nil {
+		return store.ConventionDetail{}, err
+	}
+	a.refreshDuplicates()
+	return a.store.Get(id)
+}
+
 // PauseTranscription deja la transcripción en «pendiente» sin borrar lo ya
 // transcrito, para que la cola la retome después.
 func (a *App) PauseTranscription(id int64) error {

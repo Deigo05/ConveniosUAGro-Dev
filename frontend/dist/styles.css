@@ -630,3 +630,11 @@ kbd { display: inline-block; min-width: 16px; padding: 0 4px; border: 1px solid 
 .list-head__count { color: #4b5565; font-size: .8rem; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-head__actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .btn-ai { padding-left: 4px; padding-right: 4px; }
+
+/* Campo de fecha con formato elegible (dd/mm/aaaa, mm/dd/aaaa o aaaa-mm-dd). */
+.date-field { display: flex; align-items: stretch; gap: 4px; position: relative; }
+.date-field .date-text { flex: 1 1 auto; min-width: 0; }
+.date-pick { display: inline-flex; align-items: center; justify-content: center; width: 34px; border: 1px solid var(--borde); border-radius: var(--radio-sm); background: #fff; color: var(--tenue); cursor: pointer; }
+.date-pick:hover { color: var(--azul); border-color: var(--azul-medio); }
+.date-pick svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.date-native { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; }

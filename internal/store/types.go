@@ -78,6 +78,12 @@ type ConventionSummary struct {
 	FechasPorConfirmar []string `json:"fechas_por_confirmar,omitempty"`
 }
 
+// TranscriptionText es el texto transcrito de una página.
+type TranscriptionText struct {
+	Pagina int    `json:"pagina"`
+	Texto  string `json:"texto"`
+}
+
 // TranscriptionStatus es el avance de una transcripción.
 type TranscriptionStatus struct {
 	Estado                string `json:"estado"`
