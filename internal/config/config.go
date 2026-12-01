@@ -20,6 +20,16 @@ const (
 
 var analysisLevels = map[string]bool{"low": true, "medium": true, "high": true}
 
+// Formatos de fecha que puede elegir el usuario. La interfaz los muestra todos
+// iguales; aquí solo se guarda cuál prefiere.
+const (
+	DateFormatDMY = "dmy" // dd/mm/aaaa
+	DateFormatMDY = "mdy" // mm/dd/aaaa
+	DateFormatYMD = "ymd" // aaaa-mm-dd
+)
+
+var dateFormats = map[string]bool{DateFormatDMY: true, DateFormatMDY: true, DateFormatYMD: true}
+
 // Config es lo que se persiste en settings.json.
 type Config struct {
 	AIEnabled        bool   `json:"ai_enabled"`
@@ -30,6 +40,7 @@ type Config struct {
 	VisionModel      string `json:"vision_model"`
 	AnalysisLevel    string `json:"analysis_level"`
 	UpdateCheck      bool   `json:"update_check"`
+	DateFormat       string `json:"date_format"`
 }
 
 // View es la representación segura para la interfaz: nunca expone la clave completa.
@@ -43,6 +54,7 @@ type View struct {
 	VisionModel      string `json:"vision_model"`
 	AnalysisLevel    string `json:"analysis_level"`
 	UpdateCheck      bool   `json:"update_check"`
+	DateFormat       string `json:"date_format"`
 }
 
 // SaveInput contiene solo los campos que el usuario puede cambiar.
@@ -56,6 +68,7 @@ type SaveInput struct {
 	VisionModel      string `json:"vision_model"`
 	AnalysisLevel    string `json:"analysis_level"`
 	UpdateCheck      *bool  `json:"update_check"`
+	DateFormat       string `json:"date_format"`
 }
 
 func defaults() Config {
@@ -67,6 +80,7 @@ func defaults() Config {
 		VisionModel:      DefaultModel,
 		AnalysisLevel:    DefaultAnalysisLevel,
 		UpdateCheck:      true,
+		DateFormat:       DateFormatDMY,
 	}
 }
 
@@ -107,6 +121,9 @@ func Load(path string) (Config, error) {
 	}
 	if !analysisLevels[cfg.AnalysisLevel] {
 		cfg.AnalysisLevel = DefaultAnalysisLevel
+	}
+	if !dateFormats[cfg.DateFormat] {
+		cfg.DateFormat = DateFormatDMY
 	}
 	return cfg, nil
 }
@@ -183,6 +200,12 @@ func (c *Config) Apply(in SaveInput) error {
 	if in.UpdateCheck != nil {
 		c.UpdateCheck = *in.UpdateCheck
 	}
+	if format := strings.TrimSpace(in.DateFormat); format != "" {
+		if !dateFormats[format] {
+			return errors.New("el formato de fecha no es válido")
+		}
+		c.DateFormat = format
+	}
 	if c.VisionModel == "" {
 		c.VisionModel = c.Model
 	}
@@ -221,5 +244,6 @@ func (c Config) ToView() View {
 		VisionModel:      c.VisionModel,
 		AnalysisLevel:    c.AnalysisLevel,
 		UpdateCheck:      c.UpdateCheck,
+		DateFormat:       c.DateFormat,
 	}
 }

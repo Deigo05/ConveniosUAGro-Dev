@@ -5,7 +5,7 @@ Paquete que guarda la configuración local del usuario en un archivo JSON (`sett
 
 ## Interface
 - `DefaultBaseURL = "https://api.deepseek.com"`, `DefaultModel = "deepseek-flash"`, `DefaultAnalysisLevel = "low"` [config.go:DefaultBaseURL] [config.go:DefaultModel] [config.go:DefaultAnalysisLevel]
-- `type Config`: lo que se guarda en `settings.json`, con los campos `AIEnabled` (`ai_enabled`), `WebSearchEnabled` (`web_search_enabled`), `APIKey` (`api_key`), `BaseURL` (`base_url`), `Model` (`model`), `VisionModel` (`vision_model`), `AnalysisLevel` (`analysis_level`) y `UpdateCheck` (`update_check`) [config.go:Config]
+- `type Config`: lo que se guarda en `settings.json`, con los campos `AIEnabled` (`ai_enabled`), `WebSearchEnabled` (`web_search_enabled`), `APIKey` (`api_key`), `BaseURL` (`base_url`), `Model` (`model`), `VisionModel` (`vision_model`), `AnalysisLevel` (`analysis_level`), `UpdateCheck` (`update_check`) y `DateFormat` (`date_format`, `dmy`/`mdy`/`ymd`; `Apply` rechaza otro y `ToView` lo expone) [config.go:Config] [config.go:DateFormatDMY]
 - `type View`: vista para la interfaz, sin `APIKey`. En su lugar trae `HasAPIKey` (`has_api_key`) y `APIKeyHint` (`api_key_hint`) [config.go:View]
 - `type SaveInput`: solo los campos que el usuario puede cambiar. `AIEnabled`, `WebSearchEnabled` y `UpdateCheck` son `*bool`, y además incluye `ClearAPIKey` (`clear_api_key`) [config.go:SaveInput]
 - `func Default() Config`: configuración inicial, sin clave [config.go:Default]
@@ -15,7 +15,7 @@ Paquete que guarda la configuración local del usuario en un archivo JSON (`sett
 - `func (c Config) ToView() View`: oculta la clave y deja solo una pista [config.go:Config.ToView]
 
 ## Invariants
-- Valores iniciales: `AIEnabled=false`, `WebSearchEnabled=true`, `BaseURL=DefaultBaseURL`, `Model` y `VisionModel` iguales a `DefaultModel`, `AnalysisLevel="low"`, `UpdateCheck=true` y la clave vacía [config.go:defaults]
+- Valores iniciales: `AIEnabled=false`, `WebSearchEnabled=true`, `BaseURL=DefaultBaseURL`, `Model` y `VisionModel` iguales a `DefaultModel`, `AnalysisLevel="low"`, `UpdateCheck=true`, `DateFormat="dmy"` y la clave vacía [config.go:defaults]
 - Los únicos niveles de análisis válidos son `low`, `medium` y `high` [config.go:analysisLevels]
 - `Load` con un archivo vacío o solo con espacios devuelve los valores iniciales y error `nil`, sin reescribir el archivo [config.go:Load]
 - Si el JSON no se puede interpretar, `Load` devuelve `defaults()` junto con el error de `json.Unmarshal`. Cualquier otro error de lectura se devuelve junto con los valores iniciales [config.go:Load]

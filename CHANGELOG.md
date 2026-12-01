@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.6.2] - 2026-12-01
+
+Fechas en el formato que elijas y transcripción corregible a mano.
+
+### Agregado
+
+- **Formato de fecha** en Ajustes: dd/mm/aaaa (por omisión), mm/dd/aaaa o aaaa-mm-dd. Se aplica a los campos de la ficha y a todas las fechas que muestra la app. Los campos de fecha ahora son de texto con validación: una fecha imposible (31 de junio) no deja guardar y lo avisa. El botón del calendario sigue abriendo el selector de siempre.
+- **Editar transcripción** en la ficha: elige la página transcrita y corrige el texto que leyó la IA, por ejemplo una fecha mal leída. Al guardar se reconstruye el texto buscable y se vuelven a comprobar las fechas y los duplicados, sin volver a llamar a la IA. Así el aviso «Fecha por confirmar» desaparece cuando la transcripción queda de acuerdo con el campo.
+
 ## [1.6.1] - 2026-12-01
 
 Seleccionar todos los convenios de la lista, no solo los 40 de la página.

@@ -118,6 +118,24 @@ func (s *Store) FinishTranscription(id int64) (TranscriptionStatus, error) {
 	return s.GetTranscription(id)
 }
 
+// TranscriptionPages devuelve el texto guardado de cada página transcrita.
+func (s *Store) TranscriptionPages(id int64) ([]TranscriptionText, error) {
+	rows, err := s.db.Query("SELECT pagina, texto FROM transcripcion_paginas WHERE convenio_id=? ORDER BY pagina", id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []TranscriptionText{}
+	for rows.Next() {
+		var p TranscriptionText
+		if err := rows.Scan(&p.Pagina, &p.Texto); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
 // SuspendTranscription deja la transcripción en «pendiente» sin borrar las
 // páginas ya transcritas: es lo que pasa al pausar la cola.
 func (s *Store) SuspendTranscription(id int64) error {
