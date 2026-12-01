@@ -159,6 +159,7 @@ function bindEvents() {
   $('#list-area').addEventListener('change', onListChange);
   $('#pagination').addEventListener('click', onPagination);
   $('#btn-bulk-clear').addEventListener('click', clearSelection);
+  $('#bulk-select-all').addEventListener('click', selectAllFiltered);
   $('#btn-bulk-delete').addEventListener('click', bulkDelete);
   $('#btn-bulk-csv').addEventListener('click', () => exportCSV(Array.from(state.selected)));
   $('#btn-bulk-export').addEventListener('click', () => exportPackage(Array.from(state.selected)));
@@ -364,12 +365,8 @@ async function loadList(options = {}) {
   try {
     const res = await call('ListConvenios', state.filters);
     state.result = res;
-    if (selected) {
-      const visible = new Set(res.items.map(c => c.id));
-      state.selected = new Set([...selected].filter(id => visible.has(id)));
-    } else {
-      state.selected.clear();
-    }
+    // La selección sobrevive a cambiar de página: se conserva tal cual.
+    if (!selected) state.selected.clear();
     renderList();
     renderSummary();
     renderPagination();
@@ -795,7 +792,7 @@ function onPagination(e) {
   const btn = e.target.closest('[data-page]');
   if (!btn || btn.disabled) return;
   state.filters.page = Number(btn.dataset.page);
-  loadList().then(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  loadList({ preserveSelection: true }).then(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
 }
 
 function onListClick(e) {
@@ -837,17 +834,31 @@ function onListChange(e) {
   }
 }
 
+// onSelectAll marca o desmarca solo la página; lo seleccionado en otras
+// páginas se conserva.
 function onSelectAll(e) {
-  if (e.target.checked) {
-    (state.result.items || []).forEach(c => state.selected.add(c.id));
-  } else {
-    state.selected.clear();
-  }
-  $$('.row-check').forEach(input => {
-    input.checked = e.target.checked;
-    input.closest('tr')?.classList.toggle('is-selected', e.target.checked);
-  });
+  const page = (state.result.items || []).map(c => c.id);
+  page.forEach(id => e.target.checked ? state.selected.add(id) : state.selected.delete(id));
+  renderList();
   syncSelectionUI();
+}
+
+// selectAllFiltered marca todos los convenios del filtro actual, no solo los
+// de la página, igual que «Descargar todo (N)».
+async function selectAllFiltered() {
+  const btn = $('#bulk-select-all');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const ids = await call('ListConveniosIDs', state.filters);
+    (ids || []).forEach(id => state.selected.add(id));
+    renderList();
+    syncSelectionUI();
+  } catch (err) {
+    showToast('No se pudieron seleccionar los convenios: ' + errorText(err), 'error');
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 function syncSelectionUI() {
@@ -861,6 +872,16 @@ function syncSelectionUI() {
   const bar = $('#bulk-bar');
   bar.hidden = count === 0;
   $('#bulk-count').textContent = `${count} convenio${count === 1 ? '' : 's'} seleccionado${count === 1 ? '' : 's'}`;
+  // Con más convenios que los de la página, se ofrece marcar todo el filtro.
+  const total = Number((state.result || {}).total || 0);
+  const page = all.map(c => c.id);
+  const todosDelFiltro = total > 0 && count >= total && page.every(id => state.selected.has(id));
+  const mostrarTodos = total > all.length && !todosDelFiltro;
+  const selAll = $('#bulk-select-all');
+  if (selAll) {
+    selAll.hidden = !mostrarTodos;
+    if (mostrarTodos) selAll.textContent = `Seleccionar los ${total} del filtro`;
+  }
 }
 
 function updateBulkBar() { syncSelectionUI(); }

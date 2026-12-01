@@ -175,6 +175,7 @@ Qué hay en la carpeta:
 **Importación**
 
 - Máximo `MAX_IMPORT` (200) PDF por tanda.
+- Selección en lote: `onSelectAll` marca solo la página; `selectAllFiltered` pide `ListConveniosIDs` con el filtro actual y marca todo; `onPagination` conserva la selección. Las acciones de `#bulk-bar` usan `state.selected` completo [app.js:onSelectAll] [app.js:selectAllFiltered] [app.js:onPagination]
 - La cola de procesamiento con IA se guarda en la base (Go: `QueuePending`, `EnqueueAI`, `DequeueAI`, `ClearQueue`). `startAutoAI` encola y arranca; `runAutoAIQueue` procesa de `AUTO_FILES_AT_ONCE` en adelante y saca cada archivo al terminar; si falla de verdad, también sale y queda con su error visible. Cada tanda lleva `autoRunSeq` para no apagarse entre sí [app.js:startAutoAI] [app.js:runAutoAIQueue]
 - «Pausar» (`state.autoPaused`) corta al inicio de la siguiente página o archivo; `transcribeConvention` lanza `pausadoError()` sin `FailTranscription`, y el worker devuelve el archivo al frente. Al abrir no se procesa nada solo: el aviso muestra «N en cola · Continuar · Quitar»; «Continuar» suma `QueuePending` y `RetryCandidates` [app.js:renderProcessingBanner] [app.js:continueQueue] [app.js:transcribeConvention]
 - Los repetidos (`duplicate_id` o `repetido`) se excluyen salvo que se marque «Importar de todos modos». Los que tienen error nunca se importan.

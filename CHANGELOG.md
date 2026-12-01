@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.6.1] - 2026-12-01
+
+Seleccionar todos los convenios de la lista, no solo los 40 de la página.
+
+### Agregado
+
+- **«Seleccionar los N del filtro»** en la barra de selección: marca todos los convenios que cumplen el filtro actual (o todos los de la lista, sin archivados, si no hay filtro), igual que «Descargar todo (N)». Con esa selección funcionan descargar, CSV, exportar paquete, analizar con IA, archivar y eliminar; las dos últimas siguen pidiendo confirmación con el número exacto.
+- **La selección se conserva al cambiar de página.** Cambiar de filtro o de búsqueda la limpia, como antes.
+
 ## [1.6.0] - 2026-11-27
 
 Importar más convenios de una vez y dejar el procesamiento con IA en pausa para otro momento.
