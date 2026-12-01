@@ -30,7 +30,7 @@ import (
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-const appVersion = "1.6.0"
+const appVersion = "1.6.1"
 
 // buildCommit y buildDate se fijan al compilar en GitHub Actions con
 // -ldflags "-X main.buildCommit=<sha> -X main.buildDate=<RFC3339>". En una
@@ -311,6 +311,12 @@ func (a *App) GetBootstrap() (Bootstrap, error) {
 // ListConvenios devuelve la página filtrada.
 func (a *App) ListConvenios(f store.ListFilter) (store.ListResult, error) {
 	return a.store.List(f)
+}
+
+// ListConveniosIDs devuelve los ids de todos los convenios del filtro, sin
+// paginar: es lo que marca «Seleccionar los N del filtro».
+func (a *App) ListConveniosIDs(f store.ListFilter) ([]int64, error) {
+	return a.store.AllIDs(f)
 }
 
 // GetConvenio devuelve la ficha completa.

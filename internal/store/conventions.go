@@ -185,14 +185,13 @@ func (s *Store) List(f ListFilter) (ListResult, error) {
 	return approx, nil
 }
 
-func (s *Store) list(f ListFilter, fts string) (ListResult, error) {
-	if f.Page < 1 {
-		f.Page = 1
-	}
+// listWhere arma el FROM, el WHERE y los argumentos que comparten List y
+// AllIDs, para que la selección total use exactamente las mismas condiciones
+// que la lista. Devuelve también el filtro de archivados, que List usa para el
+// total registrado.
+func (s *Store) listWhere(f ListFilter, fts string) (from, where, archivo string, args []interface{}, err error) {
 	conds := []string{"1=1"}
-	var args []interface{}
-
-	from := "convenios c"
+	from = "convenios c"
 	if fts != "" {
 		from = "convenios_fts JOIN convenios c ON c.id = convenios_fts.rowid"
 		conds = append(conds, "convenios_fts MATCH ?")
@@ -201,7 +200,7 @@ func (s *Store) list(f ListFilter, fts string) (ListResult, error) {
 
 	groups, err := s.tagGroups(f.TagIDs)
 	if err != nil {
-		return ListResult{}, err
+		return "", "", "", nil, err
 	}
 	for _, tipo := range []string{"ambito", "estado", "ciudad", "facultad", "tema"} {
 		ids := groups[tipo]
@@ -239,8 +238,7 @@ func (s *Store) list(f ListFilter, fts string) (ListResult, error) {
 	if f.SoloFechasPorConfirmar {
 		conds = append(conds, pendingDateFilter)
 	}
-	limit := pageSize
-	archivo := "c.archivado_en IS NULL"
+	archivo = "c.archivado_en IS NULL"
 	if f.Archivados {
 		archivo = "c.archivado_en IS NOT NULL"
 	}
@@ -250,7 +248,6 @@ func (s *Store) list(f ListFilter, fts string) (ListResult, error) {
 		for _, id := range f.ids {
 			args = append(args, id)
 		}
-		limit, f.Page = len(f.ids), 1
 	} else {
 		conds = append(conds, archivo)
 		if !f.IncluirAnteriores {
@@ -258,8 +255,58 @@ func (s *Store) list(f ListFilter, fts string) (ListResult, error) {
 			conds = append(conds, "c.reemplazado_por IS NULL")
 		}
 	}
+	return from, " WHERE " + strings.Join(conds, " AND "), archivo, args, nil
+}
 
-	where := " WHERE " + strings.Join(conds, " AND ")
+// AllIDs devuelve los ids de todos los convenios del filtro, sin paginar: es
+// lo que marca «Seleccionar los N del filtro». Usa las mismas condiciones y el
+// mismo respaldo aproximado de la búsqueda que List.
+func (s *Store) AllIDs(f ListFilter) ([]int64, error) {
+	strict := ftsQuery(f.Query)
+	ids, err := s.allIDs(f, strict)
+	if err != nil || len(ids) > 0 {
+		return ids, err
+	}
+	any := ftsQueryAny(f.Query)
+	if any == strict {
+		return ids, nil
+	}
+	return s.allIDs(f, any)
+}
+
+func (s *Store) allIDs(f ListFilter, fts string) ([]int64, error) {
+	from, where, _, args, err := s.listWhere(f, fts)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.Query("SELECT c.id FROM "+from+where+" ORDER BY c.id", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) list(f ListFilter, fts string) (ListResult, error) {
+	if f.Page < 1 {
+		f.Page = 1
+	}
+	from, where, archivo, args, err := s.listWhere(f, fts)
+	if err != nil {
+		return ListResult{}, err
+	}
+	limit := pageSize
+	if len(f.ids) > 0 {
+		limit, f.Page = len(f.ids), 1
+	}
 	var total int
 	if err := s.db.QueryRow("SELECT count(*) FROM "+from+where, args...).Scan(&total); err != nil {
 		return ListResult{}, err
